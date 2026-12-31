@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-jmtCNVJJfyJmLVre9dbBn2jn8l91SNwY6D/wZoN2TdA='; style-src 'self' file:; img-src data: 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>DIAMUX</title>
+    <script src="scripts/appearance.js"></script>
+    <link rel="icon" type="image/svg+xml" href="assets/diamond.svg">
+    <link rel="stylesheet" href="styles/site.css">
+    <link rel="stylesheet" href="styles/appearance.css">
+    <link rel="stylesheet" href="styles/radial.css">
+    <script defer src="vendor/gsap.js"></script>
+    <script defer src="vendor/textmode.umd.js"></script>
+    <script defer src="data/profile.js"></script>
+    <script defer src="data/icons.js"></script>
+    <script defer src="data/timing.js"></script>
+    <script defer src="scripts/identity.js"></script>
+    <script defer src="scripts/particles.js"></script>
+    <script defer src="scripts/diamond.js"></script>
+    <script defer src="scripts/renderer.js"></script>
+    <script defer src="scripts/hits.js"></script>
+    <script defer src="scripts/tablet.js"></script>
+    <script defer src="scripts/lock.js"></script>
+    <script defer src="scripts/figures.js"></script>
+    <script defer src="data/presets.js"></script>
+    <script defer src="scripts/activation.js"></script>
+    <script defer src="scripts/radial.js"></script>
+    <script defer src="scripts/site.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#" aria-label="Diamux home">
+        <svg width="35" height="28" viewBox="0 0 35 28" aria-hidden="true">
+          <path fill="currentColor" d="M0 9 7 1h8L8 9l9.5 12L27 9l-7-8h8l7 8-17.5 19zM11 9l6.5-8L24 9l-6.5 8z"/>
+        </svg>Diamux.github.io
+      </a>
+      <div class="tools">
+        <span class="clock">PL &nbsp;<time></time></span>
+        <button class="tune" aria-controls="appearance" aria-expanded="false">[ <b>*</b> Appearance ]</button>
+      </div>
+    </header>
+    <main id="home">
+      <section>
+        <h1 aria-label="DIAMUX"><span class="ascii" aria-hidden="true">############      ######      #########      ######         ######   ######   ######   ######   ######
+############      ######      #########      ######         ######   ######   ######   ######   ######
+######      ###   ######   ######   ######   #########   #########   ######   ######   ######   ######
+######      ###   ######   ######   ######   #########   #########   ######   ######   ######   ######
+######      ###   ######   ######   ######   #####################   ######   ######      #########
+######      ###   ######   ######   ######   #####################   ######   ######      #########
+######      ###   ######   ###############   ######   ###   ######   ######   ######         ###
+######      ###   ######   ###############   ######   ###   ######   ######   ######         ###
+######      ###   ######   ######   ######   ######         ######   ######   ######      #########
+######      ###   ######   ######   ######   ######         ######   ######   ######      #########
+######      ###   ######   ######   ######   ######         ######   ######   ######   ######   ######
+######      ###   ######   ######   ######   ######         ######   ######   ######   ######   ######
+############      ######   ######   ######   ######         ######      #########      ######   ######
+############      ######   ######   ######   ######         ######      #########      ######   ######</span></h1>
+        <div class="views">
+          <nav aria-label="Main">
+            <a href="#socials"><span>Socials</span></a>
+            <a href="#gear"><span>Peripherals</span></a>
+            <a href="#cs2"><span>CS2 settings</span></a>
+            <a href="#osu"><span>osu! settings</span></a>
+            <a href="#radial" aria-label="Radial Follow Smoothing, osu! area calculator"><div><span>Radial Follow</span><small>osu! / Area calculator</small></div></a>
+          </nav>
+          <article hidden>
+            <a class="back" href="#">&lt; Back</a>
+            <h2 tabindex="-1"></h2>
+            <div id="details"></div>
+            <div id="calculator" hidden>
+              <div id="activation"></div>
+              <div id="workspace" hidden>
+              </div>
+            </div>
+          </article>
+          <div id="appearance" hidden>
+            <div class="console-title"><h2 tabindex="-1">Appearance</h2>
+              <button id="closeAppearance" class="back">&lt; Back</button></div>
+            <div class="palette">
+              <div>Accent <strong id="themeName">Vermilion</strong></div>
+              <div id="swatches" role="group" aria-label="Colors"></div>
+            </div>
+            <div class="controls">
+              <div>Density <div id="density" role="group" aria-label="ASCII density">
+                  <button>Low</button><button>Medium</button><button>High</button>
+                </div></div>
+              <button id="motion" aria-pressed="true">Motion</button>
+              <button id="crt" aria-pressed="true">CRT</button>
+              <button id="cursor" aria-pressed="true">Cursor</button>
+            </div>
+            <div class="console-foot"><button id="reset">[ Reset ]</button><button id="done">[ Done ]</button></div>
+          </div>
+        </div>
+      </section>
+      <figure>
+        <div class="stage">
+          <canvas aria-hidden="true"></canvas>
+          <output class="feedback" aria-live="polite"></output>
+        </div>
+        <figcaption><span>Fig. 01</span><b>/</b><span>Diamond</span></figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

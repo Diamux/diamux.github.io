@@ -1,0 +1,327 @@
+const figures = createFigures(document.querySelector("canvas"))
+const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+const preferences = setupAppearance(figures)
+animateIdentity()
+
+const nav = document.querySelector("nav")
+const menu = [...nav.children]
+const panel = document.querySelector("article")
+const details = document.querySelector("#details")
+const title = document.querySelector("h2")
+const calculator = document.querySelector("#calculator")
+const appearance = document.querySelector("#appearance")
+const trigger = document.querySelector(".tune")
+let previousFigure
+const views = document.querySelector(".views")
+const rain = document.createElement("div")
+rain.className = "matrix-rain"
+rain.setAttribute("aria-hidden","true")
+views.append(rain)
+const emitControl = asciiEmitter(views,24)
+let shower
+function stopRain() {
+  shower?.kill()
+  rain.replaceChildren()
+}
+document.addEventListener("diamux-motion",stopRain)
+document.addEventListener("visibilitychange",stopRain)
+
+// Each column falls independently, with a bright tip and a diminishing tail.
+// Keep decoration outside the form, selection and accessibility tree.
+function startRain(parent) {
+  stopRain()
+  const bounds = views.getBoundingClientRect()
+  const box = parent.getBoundingClientRect()
+  if (!box.width || !box.height) return
+  const height = Math.min(box.height,bounds.height)
+  rain.style.top = (box.top-bounds.top)+"px"
+  rain.style.height = height+"px"
+  const count = Math.min(34,Math.ceil(box.width/16))
+  const glyphs = "01#*+:%@=/<>"
+  const strips = []
+  for (let i=0;i<count;i++) {
+    const node = document.createElement("span")
+    node.style.left = (i+Math.random()*.7)*100/count+"%"
+    const length = 3+Math.floor(Math.random()*5)
+    const tip = document.createElement("b")
+    node.textContent = Array.from({length},()=>glyphs[Math.floor(Math.random()*glyphs.length)]).join("\n")+"\n"
+    tip.textContent = "#"
+    node.append(tip)
+    rain.append(node)
+    const start = Math.random()*height*.6-length*13
+    strips.push({node,tip,start,travel:height*(.26+Math.random()*.52),delay:Math.random()*.24})
+  }
+  const clock = {t:0}
+  let frame = -1
+  shower = gsap.to(clock,{t:1,duration:timing.rain,ease:"none",onUpdate(){
+    const step = Math.floor(clock.t*16)
+    if (step===frame) return
+    frame = step
+    for (const strip of strips) {
+      const t = Math.max(0,Math.min(1,(clock.t-strip.delay)/.76))
+      strip.node.style.transform = "translateY("+Math.round(strip.start+t*strip.travel)+"px)"
+      strip.node.style.opacity = Math.min(.82,t*6,(1-t)*2.5)
+      if (step%2===0) strip.tip.textContent = glyphs[Math.floor(Math.random()*glyphs.length)]
+    }
+  },onComplete:()=>rain.replaceChildren()})
+}
+
+function revealRows(parent) {
+  const rows = [...parent.children].filter(row=>!row.hidden)
+  if (!rows.length) return
+  gsap.killTweensOf(rows,"opacity")
+  if (!preferences.motion || reduced.matches) return gsap.set(rows,{clearProps:"opacity"})
+  startRain(parent)
+  gsap.fromTo(rows,{opacity:.4},{opacity:1,duration:timing.rows,ease:"steps(6)",
+    stagger:{amount:.07,from:"random"},clearProps:"opacity"})
+}
+
+// Use the same restrained hit for mouse, touch and keyboard activation.
+// A single pool in the panel survives view changes without changing labels.
+document.addEventListener("click",event=>{
+  if (!preferences.motion || reduced.matches) return
+  const control = event.target.closest("button,a,input[type=checkbox]")
+  if (!control || control.disabled || control.id==="motion") return
+  const box = control.getBoundingClientRect()
+  if (!box.width) return
+  const rect = views.getBoundingClientRect()
+  const x = event.detail ? event.clientX : box.left+box.width*.5
+  const y = event.detail ? event.clientY : box.top+box.height*.5
+  recoil(control,1.35)
+  if (views.contains(control)) {
+    const position = Math.max(6,Math.min(94,100*(x-rect.left)/rect.width))
+    scatterAt(emitControl,position,100*(y-rect.top)/rect.height,0)
+  }
+},true)
+
+function decodeLabel(node,original) {
+  if (!preferences.motion || reduced.matches) return
+  const order = Array.from(original,()=>Math.random()*.82+.12)
+  const cursor = {t:0}
+  const symbols = "+/?#%*01"
+  return gsap.to(cursor,{t:1,duration:timing.label,ease:"none",onUpdate(){
+    node.textContent = Array.from(original,(letter,i)=>letter===" " || order[i]<cursor.t ?
+      letter : symbols[(i+Math.floor(cursor.t*9))%symbols.length]).join("")
+  },onComplete:()=>{node.textContent=original}})
+}
+function toggleAppearance(open) {
+  appearance.hidden = !open
+  trigger.setAttribute("aria-expanded",open)
+  const current = menu.some(link => link.hash === location.hash) ? panel : nav
+  current.hidden = open
+  if (open) {
+    previousFigure = document.querySelector(".stage").dataset.shape || "diamond"
+    figures.show("appearance")
+    revealRows(appearance)
+    appearance.querySelector("h2").focus({preventScroll:true})
+  } else {
+    if (location.hash === "#radial") showRadialFigure()
+    else figures.show(previousFigure)
+    revealRows(current)
+    trigger.focus({preventScroll:true})
+  }
+}
+trigger.onclick = () => toggleAppearance(appearance.hidden)
+document.querySelector("#closeAppearance").onclick = document.querySelector("#done").onclick = () => toggleAppearance(false)
+appearance.querySelector("h2").prepend(asciiIcon("appearance"))
+let lastPage = null
+let keyboard = false
+document.addEventListener("pointerdown", () => { keyboard = false })
+document.addEventListener("pointermove", () => {
+  if (keyboard && nav.contains(document.activeElement)) document.activeElement.blur()
+  keyboard = false
+})
+function asciiIcon(name) {
+  const icon = document.createElement("b")
+  icon.className = "ascii-icon"
+  icon.setAttribute("aria-hidden","true")
+  if (["cs2","socials","osu!"].includes(name)) icon.classList.add("round-icon")
+  icon.textContent = icons[name].join("\n")
+  if (name==="osu!") {
+    icon.classList.add("osu-mark")
+    const wordmark = document.createElement("span")
+    wordmark.textContent = "osu!"
+    icon.append(wordmark)
+  }
+  return icon
+}
+const menuIcon = {"#gear":"Mouse","#radial":"Tablet","#osu":"osu!"}
+for (const link of menu) {
+  link.prepend(asciiIcon(menuIcon[link.hash] || link.hash.slice(1)))
+  const label = link.querySelector(":scope > span, :scope > div > span")
+  const original = label.textContent
+  if (!link.hasAttribute("aria-label")) link.setAttribute("aria-label",original)
+  let reveal
+  link.onpointerleave = link.onblur = () => {
+    reveal?.kill()
+    label.textContent = original
+  }
+  link.onpointerenter = link.onfocus = link.onclick = () => {
+    figures.show(link.hash.slice(1))
+    if (!reveal?.isActive()) reveal = decodeLabel(label,original)
+  }
+}
+function showDiamond() {
+  figures.show("diamond")
+}
+for (const target of document.querySelectorAll("#home h1, .brand, .tune b")) {
+  target.onpointerenter = () => { if (!nav.hidden) showDiamond() }
+}
+document.querySelector(".brand").onclick = () => {
+  if (!appearance.hidden) toggleAppearance(false)
+  lastPage = null
+  showDiamond()
+}
+
+function addRow(label, value, url) {
+  const row = document.createElement(url ? "a" : "div")
+  row.className = url ? "external" : "row"
+  if (url) {
+    if (new URL(url).protocol !== "https:") throw Error("HTTPS required")
+    row.href = url
+    row.target = "_blank"
+    row.rel = "noopener noreferrer"
+    row.textContent = label
+  } else {
+    row.append(document.createElement("span"))
+    row.firstChild.textContent = label
+  }
+  const text = document.createElement("span")
+  text.textContent = value
+  if (Object.hasOwn(icons,label)) {
+    const icon = asciiIcon(label)
+    if (url) row.prepend(icon)
+    else row.firstChild.prepend(icon)
+  }
+  row.append(text)
+  details.append(row)
+}
+
+function showOsu(filter = false) {
+  details.replaceChildren()
+  const game = profile.osu
+  const tabs = document.createElement("div")
+  tabs.className = "tabs"
+  for (const [label,isFilter] of [["Setup",false],["Filter settings",true]]) {
+    const button = document.createElement("button")
+    button.textContent = label
+    button.setAttribute("aria-pressed",isFilter === filter)
+    button.onclick = () => {
+      showOsu(isFilter)
+      revealRows(details)
+      details.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
+    }
+    tabs.append(button)
+  }
+  details.append(tabs)
+  if (filter) {
+    const name = document.createElement("strong")
+    name.textContent = game.filter
+    details.append(name)
+    game.parameters.forEach(item => addRow(...item))
+    const shortcut = document.createElement("a")
+    shortcut.className = "copy"
+    shortcut.href = "#radial"
+    shortcut.textContent = "Area calculator >"
+    details.append(shortcut)
+  } else {
+    addRow("Tablet",game.tablet)
+    addRow("Area",game.area)
+    addRow("Actuation",game.actuation)
+    addRow("Rapid Trigger",game.rapidTrigger)
+    const code = document.createElement("code")
+    code.textContent = game.wootility
+    const copy = document.createElement("button")
+    copy.className = "copy"
+    copy.textContent = "Copy Wootility code"
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(game.wootility)
+        copy.textContent = "Copied"
+        setTimeout(() => { copy.textContent = "Copy Wootility code" },1800)
+      } catch {
+        const selection = getSelection()
+        selection.selectAllChildren(code)
+        copy.textContent = "Code selected · copy manually"
+      }
+    }
+    details.append(copy,code)
+  }
+}
+
+function render(event) {
+  const page = menu.find(link => link.hash === location.hash)
+  const tool = location.hash === "#radial"
+  appearance.hidden = true
+  trigger.setAttribute("aria-expanded","false")
+  calculator.hidden = !tool
+  details.hidden = tool
+  document.title = tool ? "Radial Follow Smoothing / DIAMUX" : "DIAMUX"
+  if (event) window.scrollTo(0,0)
+  nav.hidden = Boolean(page)
+  panel.hidden = !page
+  details.replaceChildren()
+  if (!page) {
+    if (event) revealRows(nav)
+    if (keyboard && lastPage) lastPage.focus({preventScroll:true})
+    return
+  }
+  lastPage = page
+  if (!tool) figures.show(page.hash.slice(1))
+  const headingText = tool ? "Radial Follow" : page.getAttribute("aria-label")
+  title.setAttribute("aria-label",headingText)
+  title.textContent = headingText
+  decodeLabel(title.firstChild,headingText)
+  title.prepend(page.querySelector(".ascii-icon").cloneNode(true))
+  if (tool) {
+    openRadial()
+    showRadialFigure()
+    revealRows(calculator)
+  } else if (page.hash === "#socials") {
+    profile.socials.forEach(item => addRow(...item))
+  } else if (page.hash === "#gear") {
+    profile.gear.forEach(item => addRow(...item))
+    addRow("Gearz", "Full profile", profile.gearz)
+  } else if (page.hash === "#osu") {
+    showOsu(event?.oldURL?.endsWith("#radial"))
+  } else {
+    const game = profile.cs2
+    addRow("Resolution", game.resolution)
+    addRow("Display", game.scaling)
+    addRow("Sensitivity", game.sensitivity)
+    addRow("DPI", game.dpi)
+    addRow("eDPI", game.dpi * game.sensitivity)
+    addRow("Polling rate", game.pollingRate + " Hz")
+  }
+  if (!tool) revealRows(details)
+  if (event) title.focus({preventScroll:true})
+}
+window.addEventListener("hashchange", render)
+render()
+
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  keyboard = true
+  if (!appearance.hidden) {
+    if (event.key === "Escape") toggleAppearance(false)
+    return
+  }
+  if (location.hash === "#radial") {
+    if (event.key === "Escape") location.hash = ""
+    return
+  }
+  if (event.key === "Escape") {
+    if (nav.hidden) location.hash = ""
+    else {
+      if (nav.contains(document.activeElement)) document.activeElement.blur()
+      figures.show("diamond")
+    }
+  }
+  if (!["ArrowDown","ArrowUp"].includes(event.key)) return
+  event.preventDefault()
+  const links = nav.hidden ? [...panel.querySelectorAll("a,button")].filter(el=>el.getClientRects().length) : menu
+  const index = links.indexOf(document.activeElement)
+  const step = event.key === "ArrowDown" ? 1 : -1
+  const next = index < 0 ? (step === 1 ? 0 : links.length-1) : (index+step+links.length)%links.length
+  links[next].focus()
+})
