@@ -2,6 +2,7 @@
 [hidden] { display:none!important }
 :root { --red:#ff513c; --muted:#bcb8b6; --rule:#494649; color-scheme:dark }
 body {
+  overflow-x:clip;
   margin:auto; width:min(88%,1500px); min-height:100vh; min-height:100svh;
   display:flex; flex-direction:column; color:#f6f3ef; background:#0b0b0d;
   font:15px/1.4 Consolas,"Courier New",monospace;
@@ -159,6 +160,12 @@ figcaption span { white-space:nowrap; min-width:14ch }
   .stage { width:min(100%,115cqh) }
   figcaption { display:none }
   nav a { min-height:clamp(50px,9svh,60px) }
+}
+@media(orientation:portrait) and (max-width:800px) and (min-height:681px) {
+  /* Give the pen the space used by the full wordmark when results are visible. */
+  main:has(#calculator:not([hidden]) #preset:not([hidden])):has(article:not([hidden])) h1 {
+    width:min(66%,30svh)
+  }
 }
 @media(max-height:680px) {
   #details:has(.tabs) strong { padding:3px 0; font-size:13px }

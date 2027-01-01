@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-upl1uOeRx0PK89cvCHPD/LD/9KhCEpXW5oHpj2Vmm4c='; style-src 'self' file:; img-src data: 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'sha256-amKyWBkoi9mZpIjfLaKR+ieCvfZPoZIE7Wsu/TkKYq4=' 'sha256-w+mqmTYMKWn15c1/J6p2ixFypsDHPn1eROxheDK7MBY='; style-src 'self' file:; img-src data: 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
     <title>DIAMUX</title>
     <script src="scripts/appearance.js"></script>
     <link rel="icon" type="image/svg+xml" href="assets/diamond.svg">
@@ -20,6 +20,7 @@
     <script defer src="scripts/diamond.js"></script>
     <script defer src="scripts/renderer.js"></script>
     <script defer src="scripts/hits.js"></script>
+    <script defer src="data/map.js"></script>
     <script defer src="scripts/tablet.js"></script>
     <script defer src="scripts/lock.js"></script>
     <script defer src="scripts/figures.js"></script>
@@ -95,6 +96,18 @@
       </section>
       <figure>
         <div class="stage">
+          <pre class="first-gem" aria-hidden="true">          +-----------------+
+         / \      / \      / \
+        /   \    /   \    /   \
+       /     \  /     \  /     \
+      +-------++-------++-------+
+        \      \       /      /
+          \     \     /     /
+            \    \   /    /
+              \   \ /   /
+                \  +  /
+                  \ /
+                   *</pre>
           <canvas aria-hidden="true"></canvas>
           <output class="feedback" aria-live="polite"></output>
         </div>

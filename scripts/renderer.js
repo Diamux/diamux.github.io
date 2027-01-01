@@ -19,6 +19,7 @@ function createRenderer(canvas, frame) {
     gpu?.destroy()
     gpu = null
     const replacement = document.createElement("canvas")
+    replacement.setAttribute("aria-hidden","true")
     canvas.replaceWith(replacement)
     const ctx = replacement.getContext("2d")
     replacement.width = width

@@ -1,3 +1,30 @@
+// The same cells fall into their final positions on both renderers.
+function assembleDiamond(points,rows,progress) {
+  for (const point of points) {
+    const phase = .5+.5*Math.sin(71*point.x)
+    const t = Math.min(1,Math.max(0,(progress-.23*phase)/.77))
+    if (t===1) continue
+    const fall = (1-t)**2
+    point.y -= rows*fall*(.24+.64*phase)
+    if (t<.62) {
+      point.light *= .36+.64*t
+      point.glyph = ".:+*#01@"[Math.abs(Math.floor(point.y+t*25))%8]
+    }
+  }
+}
+
+// Keep nearby characters together so the gem splits along facets.
+function scatterDiamond(points,rows,elapsed) {
+  const power = Math.sin(Math.PI*Math.sqrt(elapsed))**2
+  for (const point of points) {
+    const angle = Math.round(Math.atan2(point.y,point.x)*2.55)/2.55
+    const distance = rows*power*(.09+.1*Math.abs(Math.sin(angle*7)))
+    point.x += Math.cos(angle)*distance
+    point.y += Math.sin(angle)*distance
+    if (power>.5 && Math.round(point.x+point.y)%4===0) point.glyph = "+"
+  }
+}
+
 // Project a brilliant cut onto a grid. Each triangle has its own moving reflection.
 function drawDiamond(width, height, cell, angle, pixels) {
   const count = 8

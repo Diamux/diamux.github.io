@@ -19,7 +19,7 @@ function animateIdentity() {
   }
   function paint(cell,opacity,duration) {
     clear()
-    ink.textContent = lines.map((line,y)=>line.replace(/#/g,(_,x)=>cell(x,y))).join("\n")
+    ink.textContent = lines.map((line,y)=>line.replace(/./g,(_,x)=>cell(x,y))).join("\n")
     gsap.fromTo(ink,{opacity},{opacity:0,duration,ease:"power1.inOut",onComplete:clear})
   }
   function shimmer(soft=false) {
@@ -42,6 +42,8 @@ function animateIdentity() {
     paint((c,r)=>{
       const d = Math.hypot(c-x*cols,(r-y*lines.length)*1.5)
       if (d>=radius) return " "
+      const shift = Math.round((1-d/radius)*Math.sin(r*1.4+x*12)*(click ? 5 : 2))
+      if (lines[r][c+shift]!=="#") return " "
       return "@#%*+"[Math.floor(d*5/radius)]
     },.94,.34)
     if (click || now-lastMove>52) {

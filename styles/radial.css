@@ -126,14 +126,18 @@
 .motion #plots .probe-line text { animation:probe-pulse .48s steps(4) }
 @keyframes probe-pulse { from { fill:var(--red); font-size:22px } }
 .key-box label { line-height:1.6 }
-.key-label { display:block; margin-top:14px }
-#keyProgress { float:right; color:var(--muted); font-weight:bold }
+.key-label { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0 6px }
+.key-label .key-shell { grid-column:1/-1; min-width:0 }
+#calculator #revealKey { justify-self:start; color:var(--red); font-size:13px }
+#calculator #sharedDevice { padding-left:1ch; border-left:2px solid var(--red); font-size:13px }
+#keyProgress { color:var(--muted); font-weight:bold }
 #keyProgress[data-groups="5"] { color:var(--red) }
 .motion #keyProgress[data-groups="5"] { animation:terminal-pulse .24s steps(5) }
 .motion #licenseKey[aria-invalid=true] { animation:impact .15s steps(2) }
 .motion .key-box:has([aria-invalid=true]) #keyProgress { animation:glitch .26s steps(3) }
 @keyframes glitch { 30%,70% { transform:skewX(14deg); text-shadow:3px 1px var(--red) } }
 #calculator #licenseKey {
+  background:#121214; font:16px/1.5 Consolas,monospace; caret-color:var(--red); border-radius:0;
   display:block; width:100%; margin:6px 0; padding:9px 10px;
   border:1px dashed #6c6667; min-height:46px; text-transform:uppercase;
 }

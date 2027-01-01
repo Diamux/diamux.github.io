@@ -18,6 +18,16 @@ rain.className = "matrix-rain"
 rain.setAttribute("aria-hidden","true")
 views.append(rain)
 const emitControl = asciiEmitter(views,24)
+function copyWave(control) {
+  if (!preferences.motion || reduced.matches || !control.isConnected) return
+  const box = control.getBoundingClientRect()
+  const area = views.getBoundingClientRect()
+  if (!box.width || !area.height) return
+  for (let i=0;i<16;i++) {
+    const x = box.left-area.left+box.width*(i+.5)/16
+    emitControl(100*x/area.width,100*(box.bottom-area.top)/area.height,5,-12-6*Math.sin(i),.18+.022*i)
+  }
+}
 let shower
 function stopRain() {
   shower?.kill()
@@ -110,6 +120,7 @@ function toggleAppearance(open) {
   const current = menu.some(link => link.hash === location.hash) ? panel : nav
   current.hidden = open
   if (open) {
+    if (location.hash==="#radial") calculator.dispatchEvent(new Event("leave"))
     previousFigure = document.querySelector(".stage").dataset.shape || "diamond"
     figures.show("appearance")
     revealRows(appearance)
@@ -126,6 +137,7 @@ document.querySelector("#closeAppearance").onclick = document.querySelector("#do
 appearance.querySelector("h2").prepend(asciiIcon("appearance"))
 let lastPage = null
 let keyboard = false
+let restoringFocus = false
 document.addEventListener("pointerdown", () => { keyboard = false })
 document.addEventListener("pointermove", () => {
   if (keyboard && nav.contains(document.activeElement)) document.activeElement.blur()
@@ -156,7 +168,8 @@ for (const link of menu) {
     reveal?.kill()
     label.textContent = original
   }
-  link.onpointerenter = link.onfocus = link.onclick = () => {
+  link.onpointerenter = link.onfocus = link.onclick = event => {
+    if (restoringFocus || (event.type==="pointerenter" && event.pointerType==="touch")) return
     figures.show(link.hash.slice(1))
     if (!reveal?.isActive()) reveal = decodeLabel(label,original)
   }
@@ -182,6 +195,8 @@ function addRow(label, value, url) {
     row.target = "_blank"
     row.rel = "noopener noreferrer"
     row.textContent = label
+    const index = details.childElementCount
+    row.onfocus = row.onpointerenter = row.onclick = () => figures.beacon(index)
   } else {
     row.append(document.createElement("span"))
     row.firstChild.textContent = label
@@ -237,6 +252,7 @@ function showOsu(filter = false) {
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(game.wootility)
+        copyWave(copy)
         copy.textContent = "Copied"
         setTimeout(() => { copy.textContent = "Copy Wootility code" },1800)
       } catch {
@@ -254,6 +270,7 @@ function render(event) {
   const tool = location.hash === "#radial"
   appearance.hidden = true
   trigger.setAttribute("aria-expanded","false")
+  if (!tool && !calculator.hidden) calculator.dispatchEvent(new Event("leave"))
   calculator.hidden = !tool
   details.hidden = tool
   document.title = tool ? "Radial Follow Smoothing / DIAMUX" : "DIAMUX"
@@ -262,8 +279,12 @@ function render(event) {
   panel.hidden = !page
   details.replaceChildren()
   if (!page) {
-    if (event) revealRows(nav)
+    revealRows(nav)
+    // Restoring focus is navigation, not a request for a new preview.
+    restoringFocus = true
     if (keyboard && lastPage) lastPage.focus({preventScroll:true})
+    restoringFocus = false
+    showDiamond()
     return
   }
   lastPage = page

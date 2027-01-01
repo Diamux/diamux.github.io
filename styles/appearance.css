@@ -6,6 +6,24 @@
              radial-gradient(#353032 .8px,transparent 1px) center/18px 18px;
 }
 .stage canvas { position:absolute; inset:0; width:100%!important; height:100%!important; z-index:-1; touch-action:pan-y!important; image-rendering:auto!important }
+.first-gem {
+  position:absolute; inset:0; display:grid; place-content:center; margin:0;
+  white-space:pre; color:var(--red); font:bold 3.65cqw/1 monospace;
+  padding-right:12%; pointer-events:none; user-select:none;
+}
+.stage[data-engine] .first-gem { display:none }
+.motion.cursor [data-shape=diamond] { cursor:pointer }
+.combo {
+  position:absolute; right:6%; bottom:6%; color:var(--red);
+  font:bold clamp(12px,4cqw,20px)/1 monospace; pointer-events:none;
+}
+.motion :is(nav a,.external):is(:hover,:focus-visible) .ascii-icon {
+  animation:icon-scan .28s steps(5)
+}
+@keyframes icon-scan {
+  25% { translate:0 -2px; text-shadow:2px 2px currentColor }
+  65% { translate:0 1px; text-shadow:-1px 0 currentColor }
+}
 .cursor.motion [data-shape=socials] { cursor:grab; touch-action:pan-y }
 .cursor.motion [data-shape=socials]:active { cursor:grabbing }
 .cursor.motion [data-shape=cs2] { cursor:crosshair }
