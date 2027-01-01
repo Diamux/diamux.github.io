@@ -62,8 +62,12 @@
   color:var(--red); background:transparent; min-height:44px; padding-inline:0;
 }
 .dimensions .unit { color:var(--muted); font-size:13px }
-.dimensions label { width:7ch }
-.dimensions .entry { display:flex; align-items:center; gap:4px; width:10ch; color:var(--muted); font-size:16px }
+.dimensions label { flex:none; width:6ch }
+.dimensions .measure {
+  position:relative; flex:none; width:112px; display:flex; align-items:center; justify-content:center; gap:5px;
+}
+.dimensions .entry { display:flex; align-items:center; gap:3px; color:var(--muted); font-size:16px }
+#calculator .entry input:not([type]) { width:calc(var(--digits,3) * 1ch + 2px); text-align:center }
 .dimensions .entry:before { content:"[" }
 .dimensions .entry:after { content:"]" }
 .dimensions>div:is(:hover,:focus-within) .entry { color:var(--red) }
@@ -74,12 +78,28 @@
     linear-gradient(to right,var(--red) var(--fill),#605c5e var(--fill)) center/100% 7px no-repeat;
 }
 .rail input[type=range]::-webkit-slider-thumb {
+  transform:translateX(var(--shift,0px));
   appearance:none; width:9px; height:19px; background:white; border:1px solid #0b0b0d;
 }
-.rail input[type=range]::-moz-range-thumb { border-radius:0; width:9px; height:19px; background:white }
+.rail input[type=range]::-moz-range-thumb { transform:translateX(var(--shift,0px)); border-radius:0; width:9px; height:19px; background:white }
 .rail input:focus-visible { outline:1px dashed var(--red); outline-offset:-3px }
 .key-shell { display:block; position:relative }
 .key-shell .spark { text-shadow:0 0 5px currentColor }
+.key-rain {
+  position:absolute; inset:-5px 1px; overflow:hidden; pointer-events:none; user-select:none;
+  mask-image:linear-gradient(transparent,black 17%,black 83%,transparent);
+}
+.key-rain.over-text {
+  mask-image:linear-gradient(transparent,black 16%,black 27%,#0001 37%,#0001 63%,black 73%,black 84%,transparent);
+}
+.key-drop {
+  position:absolute; top:50%; translate:-50% -50%; white-space:pre;
+  color:var(--red); font:bold 11px/10px Consolas,monospace;
+  mask-image:linear-gradient(#0003,#000a 58%,black);
+}
+.key-drop.up { mask-image:linear-gradient(black,#000a 42%,#0003) }
+.key-drop b { color:color-mix(in srgb,var(--red),white 44%); text-shadow:0 0 4px var(--red) }
+html:not(.motion) .key-rain { display:none }
 .motion .rail:focus-within input { filter:brightness(1.16) }
 
 .motion .key-shell.impact #licenseKey { animation:key-hit .36s steps(6) }
@@ -129,11 +149,16 @@
 .key-label { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0 6px }
 .key-label .key-shell { grid-column:1/-1; min-width:0 }
 #calculator #revealKey { justify-self:start; color:var(--red); font-size:13px }
-#calculator #sharedDevice { padding-left:1ch; border-left:2px solid var(--red); font-size:13px }
+#calculator #sharedDevice {
+  position:relative; padding-left:12px; font-size:13px;
+  margin-bottom:calc(2px + 7px * var(--reveal,1));
+}
+#sharedDevice::before {
+  content:""; position:absolute; inset:2px auto 2px 0; width:2px; background:var(--red);
+}
 #keyProgress { color:var(--muted); font-weight:bold }
 #keyProgress[data-groups="5"] { color:var(--red) }
 .motion #keyProgress[data-groups="5"] { animation:terminal-pulse .24s steps(5) }
-.motion #licenseKey[aria-invalid=true] { animation:impact .15s steps(2) }
 .motion .key-box:has([aria-invalid=true]) #keyProgress { animation:glitch .26s steps(3) }
 @keyframes glitch { 30%,70% { transform:skewX(14deg); text-shadow:3px 1px var(--red) } }
 #calculator #licenseKey {
@@ -149,10 +174,11 @@
 #activation .actions { border-top:1px dashed #514f51 }
 
 @container(max-width:440px) {
-  #calculator .dimensions>div { gap:5px }
+  #calculator .dimensions>div { gap:7px }
   .dimensions label,.dimensions .unit { font-size:12px }
   #calculator .dimensions input:not([type]) { font-size:16px }
-  #calculator .dimensions .entry { width:9.5ch; gap:2px }
+  #calculator .dimensions .measure { width:100px; gap:3px }
+  #calculator .dimensions .entry { gap:2px }
   #calculator .dimensions>div,#calculator .readout { min-height:42px }
   #calculator .dimensions input:not([type]) { min-height:44px; padding-block:0 }
   #calculator,#calculator .actions,#calculator #plots p,#calculator .check { font-size:13px }

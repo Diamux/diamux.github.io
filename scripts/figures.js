@@ -7,7 +7,13 @@ function globe(x, y, t, pointer={}) {
     const distance = Math.hypot(x-pointer.bx,y-pointer.by)
     if (distance<.055 || Math.abs(distance-.42*(1-pointer.beacon))<.029) return pointer.beacon
   }
-  const latitude = Math.asin(.94*y - .341*z)
+  if (pointer.brush?.power) {
+    const {x:cx,y:cy,power} = pointer.brush
+    const lens = .56*power*Math.exp(-12*((x-cx)**2+(y-cy)**2))
+    x += (cx-x)*lens
+    y += (cy-y)*lens
+  }
+  const latitude = Math.asin(Math.max(-1,Math.min(1,.94*y - .341*z)))
   const longitude = Math.atan2(x, .341*y + .94*z) + t*.38
   const meridian = Math.abs(Math.sin(longitude*8))*Math.cos(latitude)
   const parallel = Math.abs(Math.sin(latitude*6))
@@ -100,18 +106,28 @@ function createFigures(canvas) {
   const caption = document.querySelectorAll("figcaption span")
   const transition = {progress:1}
   const pointer = {x:0,y:0,pulse:0,groups:0,open:0}
+  const area = tabletArea(100,56.25)
+  pointer.area = {...area}
   let name = "diamond", time = 0, last = performance.now()
   let moving = true, interactive = true, points = [], source = [], target
   let rotation = 0, dragStart = null, lastGrid = ""
   const controls = {hover:null,down:0,scroll:0}
   let beatTime = 0, impact = null
   let lastTap = -Infinity, shakeStart = -Infinity
-  let taps = 0, combo = 0, burstStart = -Infinity, firstFrame = true, introStart = -Infinity
+  let taps = 0, combo = 0, firstFrame = true, introStart = -Infinity
+  const fractures = []
+  const trail = []
+  const brush = pointer.brush = {x:0,y:0,power:0}
+  let gem, goal = 0
   const ripples = []
 
   function sample(cols,rows) {
     const grid = new Float32Array(cols*rows)
-    if (name === "diamond") drawDiamond(cols,rows,1,.23+time*.14+pointer.x*.45,grid)
+    if (name === "diamond") {
+      const angle = .23+time*.14+pointer.x*.45
+      const depths = drawDiamond(cols,rows,1,angle,grid)
+      gem = {depths,angle,rows,cols,scale:rows*.43,size:cols*.46}
+    }
     const result = []
     const clock = name==="osu" ? beatTime : time + (name==="socials" ? rotation : 0)
     const state = name==="gear" ? controls : name==="osu" ? impact : pointer
@@ -156,8 +172,7 @@ function createFigures(canvas) {
     if (moving && name==="diamond") {
       const progress = (now-introStart)/(timing.assemble*1000)
       if (progress<1) assembleDiamond(points,rows,progress)
-      const burst = (now-burstStart)/680
-      if (burst<1) scatterDiamond(points,rows,burst)
+      if (gem && (fractures.length || trail.length)) shadeDiamond(points,gem,fractures,trail,now)
     }
     // Impacts sit on top of the morph. A new click never waits for a tween.
     if (impact) scoreEffect(points,impact.score,rows,(now-impact.start)/1000,impact.duration)
@@ -195,12 +210,15 @@ function createFigures(canvas) {
   stage.append(counter)
   stage.dataset.shape = name
   function resetEffects() {
-    introStart = burstStart = -Infinity
+    introStart = -Infinity
+    fractures.length = trail.length = 0
+    gsap.killTweensOf(brush)
+    brush.power = 0
     pointer.kick = pointer.beacon = pointer.crack = 0
     combo = 0
     counter.textContent = ""
     const actions = {gear:"Test mouse buttons and wheel",osu:"Hit when the rings meet",
-      diamond:"Scatter diamond",cs2:"Test crosshair recoil"}
+      diamond:"Crack diamond",cs2:"Test crosshair recoil"}
     if (actions[name] && (name==="osu" || (interactive && (moving || name==="gear")))) {
       stage.tabIndex = 0
       stage.setAttribute("role","button")
@@ -211,20 +229,27 @@ function createFigures(canvas) {
       stage.removeAttribute("aria-label")
     }
   }
-  function strike(point) {
+  function strike(point,id) {
     if (!interactive || !moving || !["diamond","cs2"].includes(name)) return
-    tap(point.x,point.y)
     if (name==="diamond") {
+      if (!gem) return
+      const now = performance.now()
+      const last = fractures.at(-1)
+      const cut = cutDiamond(gem,point,id,now,last && now-last.start<460 ? last : null)
+      if (!cut) return
       introStart = -Infinity
-      burstStart = performance.now()
+      if (fractures.length>=12) fractures.shift()
+      fractures.push(cut)
     } else {
       gsap.fromTo(pointer,{kick:1},{kick:0,duration:.32,overwrite:"auto"})
     }
+    tap(point.x,point.y)
+    return true
   }
 
   function tap(x,y) {
     caption[1].textContent = labels[name]+" x"+(++taps)
-    if (name!=="gear" && moving && !reduced.matches) {
+    if (name!=="gear" && name!=="diamond" && moving && !reduced.matches) {
       if (ripples.length>=8) ripples.shift()
       ripples.push({x,y,start:performance.now()})
     }
@@ -321,14 +346,38 @@ function createFigures(canvas) {
   }
   function release(event) {
     dragStart = null
+    for (const hit of fractures) {
+      if (!event || hit.id===event.pointerId) hit.end ??= performance.now()
+    }
     if (event) contacts.delete(event.pointerId)
     else contacts.clear()
     syncButtons()
   }
   window.addEventListener("blur",()=>release())
+  document.addEventListener("visibilitychange",()=>{ if (document.hidden) release() })
   function scroll(delta) {
     if (!moving) return
     gsap.to(controls,{scroll:controls.scroll+delta,duration:timing.scroll,ease:"power2.out",overwrite:true})
+  }
+  function brushAt(event,point) {
+    if (!moving) return
+    if (name==="diamond" && gem) {
+      if (!Number.isFinite(gem.depths[gemCell(gem,point.x,point.y)])) return
+      const now = performance.now()
+      if (trail.length>=6) trail.shift()
+      trail.push({...point,start:now})
+      const last = fractures.at(-1)
+      if (!(event.buttons&1) || !last || last.end!==undefined || last.id!==event.pointerId) return
+      if (Math.hypot(last.point.x-point.x,last.point.y-point.y)<.085) return
+      const cut = cutDiamond(gem,point,event.pointerId,now,last,true)
+      if (fractures.length>=12) fractures.shift()
+      fractures.push(cut)
+    } else if (["radial","socials","locked"].includes(name)) {
+      Object.assign(brush,point)
+      gsap.killTweensOf(brush)
+      gsap.to(brush,{power:1,duration:.09})
+      gsap.to(brush,{power:0,delay:.32,duration:.64})
+    }
   }
   stage.onpointermove = event => {
     if (!interactive) return
@@ -340,6 +389,7 @@ function createFigures(canvas) {
       return
     }
     if (!moving) return
+    brushAt(event,localPoint(event))
     const rect = stage.getBoundingClientRect()
     const x = 2*(event.clientX-rect.left)/rect.width-1
     const y = 2*(event.clientY-rect.top)/rect.height-1
@@ -353,7 +403,11 @@ function createFigures(canvas) {
       return
     }
     if (!interactive) return
-    if (event.button===0 && (name==="diamond" || name==="cs2")) return strike(point)
+    if (name!=="diamond") brushAt(event,point)
+    if (event.button===0 && (name==="diamond" || name==="cs2")) {
+      if (strike(point,event.pointerId)) stage.setPointerCapture(event.pointerId)
+      return
+    }
     if (name === "gear") {
       if (event.button===1 || mousePart(point)==="wheel") event.preventDefault()
       updateButtons(event,point)
@@ -380,10 +434,15 @@ function createFigures(canvas) {
     if (!["Enter"," "].includes(event.key)) return
     event.preventDefault()
     if (event.repeat) return
-    strike({x:0,y:0})
+    strike({x:0,y:0},"keyboard")
     if (name==="osu") hit()
     if (name==="gear" && interactive) { clickPart(1); renderer.refresh() }
   }
+
+  stage.onkeyup = event => {
+    if (event.key==="Enter" || event.key===" ") release({pointerId:"keyboard"})
+  }
+  stage.onblur = () => release({pointerId:"keyboard"})
 
   return {
     start:renderer.start,
@@ -398,7 +457,10 @@ function createFigures(canvas) {
       if (moving && name==="locked") gsap.fromTo(pointer,{crack:1},{crack:0,duration:.56,overwrite:"auto"})
     },
     area(width,height) {
-      pointer.area = tabletArea(width,height)
+      Object.assign(area,tabletArea(width,height))
+      gsap.killTweensOf(pointer.area)
+      if (moving && name==="radial") gsap.to(pointer.area,{...area,duration:.21,ease:"power2.out"})
+      else Object.assign(pointer.area,area)
       if (name==="radial") {
         target = null
         renderer.refresh()
@@ -409,10 +471,19 @@ function createFigures(canvas) {
       finish()
       gsap.to(pointer,{open:1,duration:.2,ease:"power2.out",overwrite:"auto"})
     },
-    signal(groups=0) {
-      pointer.groups = groups
+    signal(groups,duration=.16) {
+      if (groups!==undefined && groups!==goal) {
+        goal = groups
+        gsap.killTweensOf(pointer,"groups")
+        if (moving && name==="locked") {
+          target = null
+          gsap.to(pointer,{groups,duration,ease:duration>.3 ? "none" : "power2.out",
+            onUpdate:()=>{ if (transition.progress<1) target=null }})
+        } else pointer.groups = groups
+      }
       if (moving && !reduced.matches) {
-        gsap.fromTo(pointer,{pulse:1},{pulse:0,duration:.56,ease:"power1.out",overwrite:"auto"})
+        const pulse = groups===undefined || Number.isInteger(groups) ? 1 : .42
+        gsap.fromTo(pointer,{pulse},{pulse:0,duration:.46,ease:"power1.out",overwrite:"auto"})
       }
       renderer.refresh()
     },
@@ -428,6 +499,9 @@ function createFigures(canvas) {
       release()
       finish()
       gsap.killTweensOf(pointer)
+      pointer.groups = goal
+      gsap.killTweensOf(pointer.area)
+      Object.assign(pointer.area,area)
       resetEffects()
       pointer.x = pointer.y = pointer.pulse = pointer.open = 0
       renderer.configure(density,on)

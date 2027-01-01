@@ -75,6 +75,18 @@ nav a:focus-visible .ascii-icon { color:inherit }
   mask-image:linear-gradient(transparent,#000 6%,#000 92%,transparent)
 }
 .motion .matrix-rain:not(:empty) { display:block }
+.motion .views :is(button:enabled,a):active { animation:charge-control .7s ease-out both }
+@keyframes charge-control {
+  0%,20% { text-shadow:none }
+  to { text-shadow:0 0 7px currentColor; box-shadow:inset 0 -2px var(--red) }
+}
+.matrix-rain i {
+  position:absolute; overflow:hidden; background:#0b0b0d; color:var(--red);
+  font:bold 13px/1.2 Consolas,monospace; white-space:nowrap;
+}
+.matrix-rain:has(.rain-rule) { mask-image:none }
+.matrix-rain .rain-rule { width:10px; display:grid; place-items:center start }
+.matrix-rain[data-direction=up] span { mask-image:linear-gradient(black,#0006 30%,transparent) }
 .matrix-rain span {
   position:absolute; top:0; white-space:pre; font:bold 12px/13px "Courier New",monospace;
   mask-image:linear-gradient(transparent,#0006 70%,black)
@@ -123,6 +135,7 @@ figure { margin:0; position:relative }
 .stage {
   container-type:inline-size; position:relative; aspect-ratio:1.15;
 }
+.stage[data-shape=diamond][role=button] { touch-action:pinch-zoom; cursor:crosshair }
 .stage:before,.stage:after {
   content:"+"; position:absolute; left:0; color:#908887;
   font:18px/1 monospace; text-shadow:calc(100cqw - 11px) 0 currentColor;

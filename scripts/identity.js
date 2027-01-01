@@ -17,10 +17,24 @@ function animateIdentity() {
     ink.classList.remove("gradient","soft")
     ink.textContent = ""
   }
-  function paint(cell,opacity,duration) {
+  function displace(x,y,click) {
     clear()
-    ink.textContent = lines.map((line,y)=>line.replace(/./g,(_,x)=>cell(x,y))).join("\n")
-    gsap.fromTo(ink,{opacity},{opacity:0,duration,ease:"power1.inOut",onComplete:clear})
+    const radius = click ? 8 : 6
+    function draw(force) {
+      ink.textContent = lines.map((line,r)=>line.replace(/./g,(_,c)=>{
+        const dx = c-x*cols, dy = r-y*lines.length
+        const d = Math.hypot(dx,dy*1.5)
+        if (d>=radius) return " "
+        const pull = (1-d/radius)*force*(click ? 4 : 2)
+        const row = r-Math.round(Math.sign(dy)*pull*.55)
+        const col = c-Math.round(Math.sign(dx)*pull)
+        if (lines[row]?.[col]!=="#") return " "
+        return pull<.5 ? "#" : "@%*+"[Math.floor(d*4/radius)]
+      })).join("\n")
+    }
+    draw(1)
+    gsap.fromTo(ink,{opacity:1},{opacity:0,duration:.4,ease:"steps(8)",
+      onUpdate(){ draw(1-this.ratio) },onComplete:clear})
   }
   function shimmer(soft=false) {
     if (!active() || !heading.clientWidth) return
@@ -38,14 +52,7 @@ function animateIdentity() {
     const rect = logo.getBoundingClientRect()
     const x = (event.clientX-rect.left)/rect.width
     const y = (event.clientY-rect.top)/rect.height
-    const radius = click ? 8 : 6
-    paint((c,r)=>{
-      const d = Math.hypot(c-x*cols,(r-y*lines.length)*1.5)
-      if (d>=radius) return " "
-      const shift = Math.round((1-d/radius)*Math.sin(r*1.4+x*12)*(click ? 5 : 2))
-      if (lines[r][c+shift]!=="#") return " "
-      return "@#%*+"[Math.floor(d*5/radius)]
-    },.94,.34)
+    displace(x,y,click)
     if (click || now-lastMove>52) {
       for (let i=0;i<(click ? 7 : 3);i++) {
         const angle = Math.random()*Math.PI*2

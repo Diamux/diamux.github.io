@@ -19,74 +19,190 @@ rain.setAttribute("aria-hidden","true")
 views.append(rain)
 const emitControl = asciiEmitter(views,24)
 function copyWave(control) {
+  clipboardWave(control,false)
+}
+function pasteWave(control) {
+  clipboardWave(control,true)
+}
+function clipboardWave(control,inward) {
   if (!preferences.motion || reduced.matches || !control.isConnected) return
   const box = control.getBoundingClientRect()
   const area = views.getBoundingClientRect()
   if (!box.width || !area.height) return
-  for (let i=0;i<16;i++) {
-    const x = box.left-area.left+box.width*(i+.5)/16
-    emitControl(100*x/area.width,100*(box.bottom-area.top)/area.height,5,-12-6*Math.sin(i),.18+.022*i)
+  recoil(control,inward ? 2.7 : 1.65,inward ? -1 : 1,inward)
+  const count = box.width<150 ? 6 : 14
+  for (let i=0;i<count;i++) {
+    const x = box.left-area.left+box.width*(i+.5)/count
+    const y = (inward ? box.top : box.bottom)-area.top
+    emitControl(100*x/area.width,100*y/area.height,5,-10-4*Math.sin(i),.16+.015*i,inward)
   }
 }
 let shower
+let closing
+let warningRow
+function motionEnabled() {
+  return preferences.motion && !reduced.matches && !document.hidden
+}
 function stopRain() {
   shower?.kill()
+  if (warningRow) {
+    warningRow.style.removeProperty("--reveal")
+    warningRow = null
+  }
+  if (closing) {
+    closing.hidden = true
+    closing.inert = false
+    closing = null
+  }
   rain.replaceChildren()
 }
-document.addEventListener("diamux-motion",stopRain)
-document.addEventListener("visibilitychange",stopRain)
+function settleViews() {
+  stopRain()
+  for (const drop of views.querySelectorAll(".key-drop")) drop.remove()
+  for (const animation of views.getAnimations({subtree:true})) {
+    if (animation.id==="ascii-feedback") animation.cancel()
+  }
+  for (const slider of views.querySelectorAll("input[type=range]")) {
+    for (const tween of gsap.getTweensOf(slider)) tween.progress(1)
+  }
+}
+document.addEventListener("diamux-motion",settleViews)
+document.addEventListener("visibilitychange",settleViews)
+
+// Switch layout once. During exit the old row keeps its place but cannot take focus.
+function foldSection(node,open,duration=timing.panel) {
+  if (open===(!node.hidden && closing!==node)) return
+  stopRain()
+  node.hidden = false
+  if (!startRain(node,duration,!open)) node.hidden = !open
+  else if (!open) {
+    node.inert = true
+    closing = node
+  }
+}
+
+function showMessage(node,message) {
+  if (node.textContent===message) return
+  node.textContent = message
+  if (message) startRain(node,timing.panel)
+}
+
+// Cover small runs of rendered text with random characters. Only the rectangles
+// are used, so labels, native selection and screen reader output stay intact.
+function rainText(parent,box) {
+  const runs = []
+  const fragment = document.createDocumentFragment()
+  const walker = document.createTreeWalker(parent,NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  while (walker.nextNode() && runs.length<160) {
+    const node = walker.currentNode
+    if (!node.length || node.parentElement.closest("input,textarea,select,svg,.key-shell,.ascii-icon,[aria-hidden=true]")) continue
+    range.selectNodeContents(node)
+    const lines = [...range.getClientRects()].filter(rect=>rect.width>=5 && rect.height>=5)
+    const rule = node.parentElement.id==="sharedDevice" && lines.length
+      ? node.parentElement.getBoundingClientRect() : null
+    for (const [line,rect] of lines.entries()) {
+      const count = Math.ceil(rect.width/24)
+      for (let i=0;i<count && runs.length<160;i++) {
+        const run = document.createElement("i")
+        const width = rect.width/count
+        Object.assign(run.style,{left:rect.left-box.left+i*width+"px",top:rect.top-box.top+"px",
+          width:Math.ceil(width)+"px",height:rect.height+"px"})
+        const delay = Math.min(.38,(rect.top-box.top)/box.height*.38)
+        const at = Math.floor(3+delay*13+Math.random()*7)
+        if (rule && i===0) {
+          // Each segment resolves on the same frame as the start of its line.
+          const segment = document.createElement("i")
+          segment.className = "rain-rule"
+          const height = rule.height/lines.length
+          Object.assign(segment.style,{left:rule.left-box.left+"px",
+            top:rule.top-box.top+line*height+"px",height:Math.ceil(height)+"px"})
+          fragment.append(segment)
+          runs.push({run:segment,at,size:1})
+        }
+        fragment.append(run)
+        runs.push({run,at,size:4})
+      }
+    }
+  }
+  rain.append(fragment)
+  return runs
+}
 
 // Each column falls independently, with a bright tip and a diminishing tail.
 // Keep decoration outside the form, selection and accessibility tree.
-function startRain(parent) {
+function startRain(parent,duration=timing.rain,reverse=false) {
+  if (!motionEnabled()) return
   stopRain()
   const bounds = views.getBoundingClientRect()
   const box = parent.getBoundingClientRect()
   if (!box.width || !box.height) return
+  rain.dataset.direction = reverse ? "up" : "down"
+  rain.style.left = 100*(box.left-bounds.left)/bounds.width+"%"
+  rain.style.width = 100*box.width/bounds.width+"%"
   const height = Math.min(box.height,bounds.height)
   rain.style.top = (box.top-bounds.top)+"px"
   rain.style.height = height+"px"
-  const count = Math.min(34,Math.ceil(box.width/16))
-  const glyphs = "01#*+:%@=/<>"
+  const micro = duration===timing.micro || height<70
+  const count = Math.min(micro ? 18 : 34,Math.ceil(box.width/(micro ? 24 : 16)))
+  const runs = rainText(parent,box)
+  const glyphs = asciiSymbols
   const strips = []
   for (let i=0;i<count;i++) {
     const node = document.createElement("span")
     node.style.left = (i+Math.random()*.7)*100/count+"%"
-    const length = 3+Math.floor(Math.random()*5)
+    const length = micro ? 1 : 3+Math.floor(Math.random()*5)
     const tip = document.createElement("b")
     node.textContent = Array.from({length},()=>glyphs[Math.floor(Math.random()*glyphs.length)]).join("\n")+"\n"
     tip.textContent = "#"
-    node.append(tip)
+    if (reverse) node.prepend(tip,"\n")
+    else node.append(tip)
     rain.append(node)
-    const start = Math.random()*height*.6-length*13
-    strips.push({node,tip,start,travel:height*(.26+Math.random()*.52),delay:Math.random()*.24})
+    const start = Math.random()*height*(micro ? .21 : .5)-(reverse ? 0 : length*13)
+    strips.push({node,tip,start,travel:height*(.45+Math.random()*.48),delay:Math.random()*.2})
   }
+  if (parent.id==="sharedDevice") warningRow = parent
   const clock = {t:0}
   let frame = -1
-  shower = gsap.to(clock,{t:1,duration:timing.rain,ease:"none",onUpdate(){
-    const step = Math.floor(clock.t*16)
-    if (step===frame) return
+  function paint(step) {
+    // Text and rule share glyph swaps and fades. Only the falling columns glide.
+    const changed = step!==frame
     frame = step
+    if (warningRow) {
+      const t = reverse ? 1-clock.t : clock.t
+      warningRow.style.setProperty("--reveal",t*t*(3-2*t))
+    }
+    for (const {run,at,size} of runs) {
+      const fade = Math.max(0,Math.min(1,(clock.t*16-at+1)/2))
+      if (parent===closing) run.style.color = "color-mix(in srgb,var(--red) "+(100-100*fade)+"%,transparent)"
+      else run.style.opacity = 1-fade
+      if (changed && fade<1) run.textContent = randomGlyphs(size)
+    }
     for (const strip of strips) {
       const t = Math.max(0,Math.min(1,(clock.t-strip.delay)/.76))
-      strip.node.style.transform = "translateY("+Math.round(strip.start+t*strip.travel)+"px)"
-      strip.node.style.opacity = Math.min(.82,t*6,(1-t)*2.5)
-      if (step%2===0) strip.tip.textContent = glyphs[Math.floor(Math.random()*glyphs.length)]
+      const y = strip.start+t*(1.22-.22*t)*strip.travel
+      strip.node.style.transform = "translateY("+(reverse ? height-y : y)+"px)"
+      strip.node.style.opacity = Math.min(micro ? .7 : .82,t*6,(1-t)*2.5)
+      if (changed && step%2===0) strip.tip.textContent = glyphs[Math.floor(Math.random()*glyphs.length)]
     }
-  },onComplete:()=>rain.replaceChildren()})
+  }
+  paint(0)
+  shower = gsap.to(clock,{t:1,duration,ease:"none",
+    onUpdate:()=>paint(Math.floor(clock.t*16)),onComplete:stopRain})
+  return true
 }
 
-function revealRows(parent) {
-  const rows = [...parent.children].filter(row=>!row.hidden)
-  if (!rows.length) return
-  gsap.killTweensOf(rows,"opacity")
-  if (!preferences.motion || reduced.matches) return gsap.set(rows,{clearProps:"opacity"})
-  startRain(parent)
-  gsap.fromTo(rows,{opacity:.4},{opacity:1,duration:timing.rows,ease:"steps(6)",
-    stagger:{amount:.07,from:"random"},clearProps:"opacity"})
+function revealRows(parent,duration=timing.rain,reverse=false) {
+  startRain(parent,duration,reverse)
 }
 
-// Use the same restrained hit for mouse, touch and keyboard activation.
+// Only a matching press charges the release. Keyboard clicks still get feedback.
+let press
+document.addEventListener("pointerdown",event=>{
+  press = {control:event.target.closest("button,a,input[type=checkbox]"),time:performance.now()}
+},true)
+document.addEventListener("pointercancel",()=>{ press=null })
+window.addEventListener("blur",()=>{ press=null })
 // A single pool in the panel survives view changes without changing labels.
 document.addEventListener("click",event=>{
   if (!preferences.motion || reduced.matches) return
@@ -97,10 +213,13 @@ document.addEventListener("click",event=>{
   const rect = views.getBoundingClientRect()
   const x = event.detail ? event.clientX : box.left+box.width*.5
   const y = event.detail ? event.clientY : box.top+box.height*.5
-  recoil(control,1.35)
+  const charge = event.detail && press?.control===control ?
+    Math.min(1,Math.max(0,(performance.now()-press.time-160)/700)) : 0
+  press = null
+  recoil(control,1.35+charge*1.9)
   if (views.contains(control)) {
     const position = Math.max(6,Math.min(94,100*(x-rect.left)/rect.width))
-    scatterAt(emitControl,position,100*(y-rect.top)/rect.height,0)
+    scatterAt(emitControl,position,100*(y-rect.top)/rect.height,charge)
   }
 },true)
 
@@ -128,7 +247,7 @@ function toggleAppearance(open) {
   } else {
     if (location.hash === "#radial") showRadialFigure()
     else figures.show(previousFigure)
-    revealRows(current)
+    revealRows(current,timing.rain,true)
     trigger.focus({preventScroll:true})
   }
 }
@@ -223,7 +342,7 @@ function showOsu(filter = false) {
     button.setAttribute("aria-pressed",isFilter === filter)
     button.onclick = () => {
       showOsu(isFilter)
-      revealRows(details)
+      revealRows(details,timing.panel,!isFilter)
       details.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
     }
     tabs.append(button)
@@ -279,7 +398,7 @@ function render(event) {
   panel.hidden = !page
   details.replaceChildren()
   if (!page) {
-    revealRows(nav)
+    revealRows(nav,timing.rain,Boolean(event))
     // Restoring focus is navigation, not a request for a new preview.
     restoringFocus = true
     if (keyboard && lastPage) lastPage.focus({preventScroll:true})

@@ -16,10 +16,16 @@ function padlock(x,y,t,pointer={}) {
   if (hole<.04) return hole<0 ? 0 : .97
   if (y>.63 && y<.73 && a<.54) {
     const slot = (x+.55)/.22
-    return slot%1<.8 ? (slot<(pointer.groups || 0) ? 1 : .05) : .24
+    const position = slot%1
+    if (position>=.8) return .04
+    const fill = (pointer.groups || 0)-Math.floor(slot)-position/.8
+    if (fill<=0) return .15
+    return fill<.21 ? 1 : .77+.21*(pointer.pulse || 0)
   }
   if (a>.68 || y<-.12 || y>.81) return .98
   if (pointer.pulse>0 && Math.abs(y+.17-(1-pointer.pulse)*1.12)<.04) return .98
-  const sweep = .33+.5*Math.sin(t*1.8)
-  return .28+.15*Math.sin(x*27)+.39*Math.exp(-90*(y-sweep)**2)+.25*(pointer.pulse || 0)
+  const brush = pointer.brush
+  const shine = brush?.power ? brush.power*Math.exp(-17*((x-brush.x)**2+(y-brush.y)**2)) : 0
+  const sweep = .33+.5*Math.sin(t*1.8)+shine*.12
+  return .28+.15*Math.sin(x*27+shine*4)+.39*Math.exp(-90*(y-sweep)**2)+.25*(pointer.pulse || 0)+shine*.38
 }
